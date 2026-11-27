@@ -518,11 +518,22 @@ body {
   background: rgba(255, 255, 255, 0.2);
 }
 
+.topbar-tridot {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 5px;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
 .topbar-swatch-dot {
-  width: 9px;
-  height: 9px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: var(--adw-accent);
+  border: 1px solid rgba(0, 0, 0, 0.25);
 }
 
 /* App Mockup Stage */
@@ -593,6 +604,24 @@ body {
 .control-close { background: #e01b24; }
 .control-min { background: #f6d32d; }
 .control-max { background: #33d17a; }
+
+.window-controls.style-adwaita .control-btn {
+  background: rgba(255, 255, 255, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.window-controls.compact .control-min,
+.window-controls.compact .control-max {
+  display: none;
+}
+
+.window-controls.layout-left ~ .headerbar-actions {
+  order: 3;
+}
+
+.window-controls.layout-right ~ .headerbar-actions {
+  order: 1;
+}
 
 .headerbar-title {
   font-weight: 700;
@@ -1303,4 +1332,45 @@ body {
   .catalog-search {
     width: 100%;
   }
+}
+
+/* Interactive Studio Controls Bar */
+.sim-controls-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 1.15rem;
+  margin: 0 auto 1.5rem;
+  padding: 0.85rem 1.25rem;
+  max-width: 900px;
+  background: var(--adw-surface, rgba(255, 255, 255, 0.04));
+  border: 1px solid var(--adw-border, rgba(255, 255, 255, 0.1));
+  border-radius: 14px;
+  backdrop-filter: blur(10px);
+}
+
+.sim-control-group {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  color: var(--adw-text-muted, #9a9996);
+  font-weight: 600;
+}
+
+.sim-select {
+  background: var(--adw-bg, #1e1e1e);
+  color: var(--adw-text, #ffffff);
+  border: 1px solid var(--adw-border, rgba(255, 255, 255, 0.14));
+  border-radius: 8px;
+  padding: 0.32rem 0.6rem;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.sim-range {
+  width: 90px;
+  accent-color: var(--adw-accent, #3584e4);
+  cursor: pointer;
 }

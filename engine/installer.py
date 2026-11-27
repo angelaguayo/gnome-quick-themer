@@ -210,17 +210,28 @@ def install_firefox_theme(compiled_dir: str, theme_name: str, logs: list) -> int
 
 
 def reset_firefox_theme(logs: list) -> int:
-    """Removes custom chrome stylesheets from Firefox profiles."""
+    """Removes GNOME Quick Themer custom chrome stylesheets from Firefox profiles safely."""
     profiles = get_firefox_profile_dirs()
     cleaned = 0
     for prof in profiles:
         chrome_dir = os.path.join(prof, "chrome")
-        if os.path.exists(chrome_dir):
-            try:
-                shutil.rmtree(chrome_dir)
-                cleaned += 1
-            except Exception:
-                pass
+        user_chrome = os.path.join(chrome_dir, "userChrome.css")
+        user_content = os.path.join(chrome_dir, "userContent.css")
+        if not os.path.exists(user_chrome):
+            continue
+        try:
+            with open(user_chrome, "r", encoding="utf-8", errors="ignore") as f:
+                header = f.read(300)
+            if "GNOME THEME STUDIO" not in header.upper() and "QUICK THEMER" not in header.upper():
+                continue
+            os.remove(user_chrome)
+            if os.path.exists(user_content):
+                os.remove(user_content)
+            if os.path.isdir(chrome_dir) and not os.listdir(chrome_dir):
+                os.rmdir(chrome_dir)
+            cleaned += 1
+        except Exception:
+            pass
     if cleaned > 0:
         logs.append(f"Eliminados estilos custom de Firefox en {cleaned} perfiles.")
     return cleaned

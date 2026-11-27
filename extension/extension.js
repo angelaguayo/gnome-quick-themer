@@ -50,10 +50,14 @@ class PopupScrollMenuSection extends PopupMenu.PopupMenuSection {
 const QuickThemerToggle = GObject.registerClass(
 class QuickThemerToggle extends QuickSettings.QuickMenuToggle {
     _init(extension, settings) {
+        const icon = Gio.FileIcon.new(
+            Gio.File.new_for_path(`${extension.path}/icons/quick-themer-symbolic.svg`)
+        );
+
         super._init({
             title: _('Temas'),
             subtitle: _('Cargando...'),
-            iconName: 'preferences-desktop-theme-symbolic',
+            gicon: icon,
             toggleMode: false,
             menuButtonAccessibleName: _('Abrir catálogo de temas'),
         });
@@ -66,7 +70,7 @@ class QuickThemerToggle extends QuickSettings.QuickMenuToggle {
         this._activePresetName = null;
 
         // Submenu header (matches native GNOME Shell submenus like Network and Bluetooth)
-        this.menu.setHeader('preferences-desktop-theme-symbolic', _('Tema de Interfaz'));
+        this.menu.setHeader(icon, _('Tema de Interfaz'));
         this._setupHeaderButtons();
 
         // Preset list container section (scrollable)
@@ -171,8 +175,19 @@ class QuickThemerToggle extends QuickSettings.QuickMenuToggle {
         const projectDir = this._findProjectDir();
         let loadedPresets = {};
 
-        // 1. Bundled presets
-        const bundledPresetsPath = GLib.build_filenamev([projectDir, 'presets.json']);
+        if (!projectDir) {
+            this.subtitle = _('No instalado');
+            this._presets = loadedPresets;
+            this._rebuildPresetsMenu();
+            this._rebuildActionsMenu();
+            return;
+        }
+
+        // 1. Bundled presets (prefer engine/presets.json, fallback to root presets.json)
+        let bundledPresetsPath = GLib.build_filenamev([projectDir, 'engine', 'presets.json']);
+        if (!GLib.file_test(bundledPresetsPath, GLib.FileTest.EXISTS)) {
+            bundledPresetsPath = GLib.build_filenamev([projectDir, 'presets.json']);
+        }
         try {
             const [ok, contents] = GLib.file_get_contents(bundledPresetsPath);
             if (ok) {
@@ -307,17 +322,27 @@ class QuickThemerToggle extends QuickSettings.QuickMenuToggle {
             item.label.x_align = Clutter.ActorAlign.START;
         }
 
+        const bgHex = cfg.window_bg || '#2d353b';
         const accentHex = cfg.accent_color || '#3584e4';
-        const dot = new St.Widget({
-            style_class: 'quick-themer-accent-dot',
-            style: `background-color: ${accentHex};`,
+        const secondaryHex = cfg.accent_secondary || accentHex;
+
+        const swatchBox = new St.BoxLayout({
+            style_class: 'quick-themer-swatch-box',
+            y_align: Clutter.ActorAlign.CENTER,
         });
+        for (const hex of [bgHex, accentHex, secondaryHex]) {
+            swatchBox.add_child(new St.Widget({
+                style_class: 'quick-themer-swatch-dot',
+                style: `background-color: ${hex};`,
+                y_align: Clutter.ActorAlign.CENTER,
+            }));
+        }
 
         const ornament = item._ornamentIcon || item._ornamentLabel;
         if (ornament) {
-            item.insert_child_below(dot, ornament);
+            item.insert_child_below(swatchBox, ornament);
         } else {
-            item.add_child(dot);
+            item.add_child(swatchBox);
         }
 
         item.connect('activate', () => {
@@ -378,11 +403,15 @@ class QuickThemerToggle extends QuickSettings.QuickMenuToggle {
         if (matchedName) {
             this._activePresetName = matchedName;
             this.subtitle = matchedName;
+            this.checked = true;
         } else if (currentGtk.toLowerCase().includes('adwaita')) {
             this._activePresetName = null;
             this.subtitle = 'Adwaita';
+            this.checked = false;
         } else if (currentGtk) {
+            this._activePresetName = null;
             this.subtitle = currentGtk;
+            this.checked = false;
         }
 
         this._updateOrnaments();
@@ -404,11 +433,16 @@ class QuickThemerToggle extends QuickSettings.QuickMenuToggle {
     _applyPreset(presetName) {
         if (this._isApplying) return;
 
+        const projectDir = this._findProjectDir();
+        if (!projectDir) {
+            Main.notifyError('GNOME Quick Themer', _('Directorio del proyecto no encontrado. Reinstala con ./install.sh'));
+            return;
+        }
+
         this._isApplying = true;
         const prevSubtitle = this.subtitle;
         this.subtitle = `${_('Aplicando')} ${presetName}...`;
 
-        const projectDir = this._findProjectDir();
         const pythonBin = this._getPythonBin();
         const cliPath = GLib.build_filenamev([projectDir, 'quick-themer']);
 
@@ -431,12 +465,12 @@ class QuickThemerToggle extends QuickSettings.QuickMenuToggle {
             }
 
             const winRadius = this._settings.get_int('window-radius');
-            if (winRadius > 0) {
+            if (winRadius >= 0) {
                 args.push('--window-radius', winRadius.toString());
             }
 
             const btnRadius = this._settings.get_int('button-radius');
-            if (btnRadius > 0) {
+            if (btnRadius >= 0) {
                 args.push('--button-radius', btnRadius.toString());
             }
 
@@ -467,6 +501,7 @@ class QuickThemerToggle extends QuickSettings.QuickMenuToggle {
                     if (exitStatus === 0) {
                         this._activePresetName = presetName;
                         this.subtitle = presetName;
+                        this.checked = true;
                         this._updateOrnaments();
 
                         const notifyEnabled = this._settings ? this._settings.get_boolean('show-notifications') : true;
@@ -496,10 +531,15 @@ class QuickThemerToggle extends QuickSettings.QuickMenuToggle {
     _resetToDefault() {
         if (this._isApplying) return;
 
+        const projectDir = this._findProjectDir();
+        if (!projectDir) {
+            Main.notifyError('GNOME Quick Themer', _('Directorio del proyecto no encontrado. Reinstala con ./install.sh'));
+            return;
+        }
+
         this._isApplying = true;
         this.subtitle = _('Restableciendo...');
 
-        const projectDir = this._findProjectDir();
         const pythonBin = this._getPythonBin();
         const cliPath = GLib.build_filenamev([projectDir, 'quick-themer']);
 
@@ -517,6 +557,7 @@ class QuickThemerToggle extends QuickSettings.QuickMenuToggle {
                     if (source.get_exit_status() === 0) {
                         this._activePresetName = null;
                         this.subtitle = 'Adwaita';
+                        this.checked = false;
                         this._updateOrnaments();
 
                         const notifyEnabled = this._settings ? this._settings.get_boolean('show-notifications') : true;

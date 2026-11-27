@@ -64,7 +64,11 @@ export default class QuickThemerPreferences extends ExtensionPreferences {
         const projectDir = this._findProjectDir();
         if (!projectDir) return {};
         try {
-            const [ok, contents] = GLib.file_get_contents(GLib.build_filenamev([projectDir, 'presets.json']));
+            let path = GLib.build_filenamev([projectDir, 'engine', 'presets.json']);
+            if (!GLib.file_test(path, GLib.FileTest.EXISTS)) {
+                path = GLib.build_filenamev([projectDir, 'presets.json']);
+            }
+            const [ok, contents] = GLib.file_get_contents(path);
             if (ok) return JSON.parse(new TextDecoder().decode(contents));
         } catch (e) {
             console.warn(`[QuickThemerPrefs] bundled presets: ${e.message}`);
@@ -207,12 +211,13 @@ export default class QuickThemerPreferences extends ExtensionPreferences {
     // HELPERS
     // =========================================================================
 
-    /** Creates a colored dot using CSS on a DrawingArea */
-    _makeDot(hexColor, size = 18) {
+    /** Creates a colored dot using Cairo on a DrawingArea (supports string or getter fn) */
+    _makeDot(hexColorOrFn, size = 18) {
         const dot = new Gtk.DrawingArea({ width_request: size, height_request: size, valign: Gtk.Align.CENTER });
         dot.set_draw_func((area, cr) => {
+            const hex = typeof hexColorOrFn === 'function' ? hexColorOrFn() : hexColorOrFn;
             const rgba = new Gdk.RGBA();
-            rgba.parse(hexColor || '#888888');
+            if (!rgba.parse(hex || '#888888')) rgba.parse('#888888');
             cr.arc(size / 2, size / 2, size / 2 - 1, 0, 2 * Math.PI);
             Gdk.cairo_set_source_rgba(cr, rgba);
             cr.fillPreserve();
@@ -223,6 +228,27 @@ export default class QuickThemerPreferences extends ExtensionPreferences {
             cr.stroke();
         });
         return dot;
+    }
+
+    /** Builds CLI args for 'apply' respecting System & Geometry GSettings */
+    _buildApplyArgs(presetName, settings) {
+        const args = ['apply', presetName];
+        if (!settings.get_boolean('apply-wallpaper')) {
+            args.push('--no-wallpaper');
+        } else {
+            args.push('--wallpaper-style', settings.get_string('wallpaper-style') || 'abstract_waves');
+        }
+        if (!settings.get_boolean('apply-firefox')) args.push('--no-firefox');
+        if (!settings.get_boolean('apply-flatpak')) args.push('--no-flatpak');
+        const winRadius = settings.get_int('window-radius');
+        if (winRadius >= 0) args.push('--window-radius', winRadius.toString());
+        const btnRadius = settings.get_int('button-radius');
+        if (btnRadius >= 0) args.push('--button-radius', btnRadius.toString());
+        const borderWidth = settings.get_int('border-width');
+        if (borderWidth >= 0) args.push('--border-width', borderWidth.toString());
+        const btnLayout = settings.get_string('button-layout');
+        if (btnLayout) args.push('--button-layout', btnLayout);
+        return args;
     }
 
     /** Creates a row with an icon prefix for visual category separation */
@@ -333,29 +359,57 @@ export default class QuickThemerPreferences extends ExtensionPreferences {
         });
         groupLibrary.add(customExpander);
 
-        // "New theme" shortcut button in the custom expander header
+        // "New theme", Import & Export shortcut buttons in the custom expander header
+        const exportBtn = new Gtk.Button({
+            icon_name: 'document-save-symbolic',
+            valign: Gtk.Align.CENTER,
+            tooltip_text: _('Exportar mis temas (JSON)'),
+            css_classes: ['flat'],
+        });
+        const importBtn = new Gtk.Button({
+            icon_name: 'document-open-symbolic',
+            valign: Gtk.Align.CENTER,
+            tooltip_text: _('Importar temas (JSON)'),
+            css_classes: ['flat'],
+        });
         const newThemeBtn = new Gtk.Button({
             icon_name: 'list-add-symbolic',
             valign: Gtk.Align.CENTER,
             tooltip_text: _('Crear nuevo tema en el Diseñador'),
             css_classes: ['flat'],
         });
+        customExpander.add_suffix(importBtn);
+        customExpander.add_suffix(exportBtn);
         customExpander.add_suffix(newThemeBtn);
 
-        const makeThemeRow = (name, cfg, isCustom) => {
+        const ifaceSettings = new Gio.Settings({ schema_id: 'org.gnome.desktop.interface' });
+        const getActivePresetName = () => {
+            const cur = (ifaceSettings.get_string('gtk-theme') || '').toLowerCase().replace(/[-_ ]/g, '');
+            if (!cur || cur.includes('adwaita')) return null;
+            for (const n of Object.keys(allPresets)) {
+                const norm = n.toLowerCase().replace(/[-_ ]/g, '');
+                if (cur.includes(norm) || norm.includes(cur)) return n;
+            }
+            return null;
+        };
+
+        const makeThemeRow = (name, cfg, isCustom, activeName) => {
             const isDark = cfg.color_scheme === 'dark';
+            const isActive = (name === activeName);
             const accent = cfg.accent_color || '#3584e4';
+            const secondary = cfg.accent_secondary || accent;
             const bg = cfg.window_bg || '#ffffff';
 
             const row = new Adw.ActionRow({
                 title: name,
-                subtitle: isDark ? _('Oscuro') : _('Claro'),
+                subtitle: isActive ? `${isDark ? _('Oscuro') : _('Claro')}  ·  ✓ ${_('Activo')}` : (isDark ? _('Oscuro') : _('Claro')),
             });
 
-            // Dual dot: accent + background
+            // Tri-dot palette swatch: background + primary accent + secondary accent
             const dotBox = new Gtk.Box({ orientation: Gtk.Orientation.HORIZONTAL, spacing: 3, valign: Gtk.Align.CENTER, margin_end: 4 });
-            dotBox.append(this._makeDot(accent, 14));
             dotBox.append(this._makeDot(bg, 14));
+            dotBox.append(this._makeDot(accent, 14));
+            dotBox.append(this._makeDot(secondary, 14));
             row.add_prefix(dotBox);
 
             // Edit
@@ -398,9 +452,10 @@ export default class QuickThemerPreferences extends ExtensionPreferences {
             applyBtn.connect('clicked', () => {
                 applyBtn.set_sensitive(false);
                 applyBtn.set_label(_('…'));
-                this._run(['apply', name], (ok) => {
+                this._run(this._buildApplyArgs(name, settings), (ok) => {
                     applyBtn.set_sensitive(true);
                     applyBtn.set_label(ok ? _('✓ Listo') : _('✗ Error'));
+                    if (ok) rebuildCatalog();
                     GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 2, () => {
                         applyBtn.set_label(_('Aplicar'));
                         return GLib.SOURCE_REMOVE;
@@ -427,6 +482,7 @@ export default class QuickThemerPreferences extends ExtensionPreferences {
             sortedNames = Object.keys(allPresets).sort((a, b) => a.localeCompare(b));
 
             const filter = searchEntry.get_text().trim().toLowerCase();
+            const activeName = getActivePresetName();
 
             let systemCount = 0;
             let customCount = 0;
@@ -435,7 +491,7 @@ export default class QuickThemerPreferences extends ExtensionPreferences {
                 if (filter && !name.toLowerCase().includes(filter)) continue;
                 const cfg = allPresets[name] || {};
                 const isCustom = Boolean(userPresets[name]);
-                const row = makeThemeRow(name, cfg, isCustom);
+                const row = makeThemeRow(name, cfg, isCustom, activeName);
 
                 if (isCustom) {
                     customExpander.add_row(row);
@@ -464,6 +520,65 @@ export default class QuickThemerPreferences extends ExtensionPreferences {
             if (pageDesigner) window.set_visible_page(pageDesigner);
         });
 
+        // Import custom presets JSON
+        importBtn.connect('clicked', () => {
+            if (typeof Gtk.FileDialog === 'undefined') return;
+            const dialog = new Gtk.FileDialog({ title: _('Importar presets (JSON)') });
+            const filter = new Gtk.FileFilter();
+            filter.set_name('JSON');
+            filter.add_pattern('*.json');
+            const filters = new Gio.ListStore({ item_type: Gtk.FileFilter });
+            filters.append(filter);
+            dialog.set_filters(filters);
+            dialog.open(window, null, (dlg, res) => {
+                try {
+                    const file = dlg.open_finish(res);
+                    if (!file) return;
+                    const [ok, bytes] = file.load_contents(null);
+                    if (!ok) return;
+                    const parsed = JSON.parse(new TextDecoder().decode(bytes));
+                    if (parsed && typeof parsed === 'object') {
+                        const existing = this._loadUserPresets();
+                        if (parsed.theme_name && parsed.accent_color) {
+                            existing[parsed.theme_name] = parsed;
+                        } else {
+                            Object.assign(existing, parsed);
+                        }
+                        this._saveUserPresets(existing);
+                        rebuildCatalog();
+                    }
+                } catch (e) {
+                    if (!e.message?.includes('Dismissed')) {
+                        console.warn(`[QuickThemerPrefs] Import error: ${e.message}`);
+                    }
+                }
+            });
+        });
+
+        // Export custom presets JSON
+        exportBtn.connect('clicked', () => {
+            if (typeof Gtk.FileDialog === 'undefined') return;
+            const dialog = new Gtk.FileDialog({
+                title: _('Exportar mis temas (JSON)'),
+                initial_name: 'custom_presets.json',
+            });
+            dialog.save(window, null, (dlg, res) => {
+                try {
+                    const file = dlg.save_finish(res);
+                    if (!file) return;
+                    const data = JSON.stringify(this._loadUserPresets(), null, 2);
+                    file.replace_contents(
+                        new TextEncoder().encode(data),
+                        null, false, Gio.FileCreateFlags.REPLACE_DESTINATION, null
+                    );
+                } catch (e) {
+                    if (!e.message?.includes('Dismissed')) {
+                        console.warn(`[QuickThemerPrefs] Export error: ${e.message}`);
+                    }
+                }
+            });
+        });
+
         // =================================================================
         // PAGE 2 — DISEÑADOR
         // =================================================================
@@ -481,88 +596,179 @@ export default class QuickThemerPreferences extends ExtensionPreferences {
         });
         pageDesigner.add(previewGroup);
 
+        const previewState = {
+            accent_color: '#a7c080',
+            accent_fg: '#1a201c',
+            accent_secondary: '#83c092',
+            window_bg: '#2d353b',
+            headerbar_bg: '#232a2e',
+            surface_elevated: '#343f44',
+            text_primary: '#d3c6aa',
+            text_muted: '#859289',
+            border_color: '#3d484d',
+            window_radius: 12,
+            button_radius: 8,
+            border_width: 1,
+            button_layout: 'right',
+            window_controls_style: 'traffic-hover',
+        };
+
         const previewBar = new Gtk.DrawingArea({
-            height_request: 56,
+            height_request: 124,
             hexpand: true,
             margin_top: 4,
             margin_bottom: 8,
         });
+
+        const drawRoundedRect = (cr, x, y, w, h, r) => {
+            const rad = Math.max(0, Math.min(r, w / 2, h / 2));
+            cr.newSubPath();
+            cr.arc(x + w - rad, y + rad, rad, -Math.PI / 2, 0);
+            cr.arc(x + w - rad, y + h - rad, rad, 0, Math.PI / 2);
+            cr.arc(x + rad, y + h - rad, rad, Math.PI / 2, Math.PI);
+            cr.arc(x + rad, y + rad, rad, Math.PI, 3 * Math.PI / 2);
+            cr.closePath();
+        };
+
+        const parseColor = (hex, fallback = '#888888') => {
+            const c = new Gdk.RGBA();
+            if (!c.parse(hex || fallback)) c.parse(fallback);
+            return c;
+        };
+
         previewBar.set_draw_func((area, cr) => {
             const w = area.get_width();
             const h = area.get_height();
-            const r = 10;
+            const pad = 2;
+            const winW = w - pad * 2;
+            const winH = h - pad * 2;
+            const r = Math.min(20, Math.max(0, previewState.window_radius));
+            const sideW = Math.round(winW * 0.27);
+            const hdrH = 30;
 
-            const bg = new Gdk.RGBA(); bg.parse(previewState.window_bg);
-            const header = new Gdk.RGBA(); header.parse(previewState.headerbar_bg);
-            const accent = new Gdk.RGBA(); accent.parse(previewState.accent_color);
-            const text = new Gdk.RGBA(); text.parse(previewState.text_primary);
+            const bg = parseColor(previewState.window_bg, '#2d353b');
+            const header = parseColor(previewState.headerbar_bg, '#232a2e');
+            const surface = parseColor(previewState.surface_elevated, '#343f44');
+            const accent = parseColor(previewState.accent_color, '#a7c080');
+            const accentFg = parseColor(previewState.accent_fg, '#1a201c');
+            const text = parseColor(previewState.text_primary, '#d3c6aa');
+            const textMuted = parseColor(previewState.text_muted, '#859289');
+            const border = parseColor(previewState.border_color, '#3d484d');
 
-            // Rounded rect header
-            Gdk.cairo_set_source_rgba(cr, header);
-            cr.moveTo(r, 0);
-            cr.lineTo(w - r, 0);
-            cr.arc(w - r, r, r, -Math.PI / 2, 0);
-            cr.lineTo(w, h * 0.4);
-            cr.lineTo(0, h * 0.4);
-            cr.arc(r, r, r, Math.PI, 3 * Math.PI / 2);
-            cr.closePath();
-            cr.fill();
+            // Clip to outer rounded window
+            cr.save();
+            drawRoundedRect(cr, pad, pad, winW, winH, r);
+            cr.clip();
 
-            // Window body
+            // Main window background
             Gdk.cairo_set_source_rgba(cr, bg);
-            cr.rectangle(0, h * 0.4, w, h * 0.6);
+            cr.rectangle(pad, pad, winW, winH);
             cr.fill();
 
-            // Window controls (3 dots)
-            const dotY = h * 0.2;
-            const dotColors = ['#ff5f57', '#febc2e', '#28c840'];
-            dotColors.forEach((c, i) => {
-                const dotRgba = new Gdk.RGBA(); dotRgba.parse(c);
-                Gdk.cairo_set_source_rgba(cr, dotRgba);
-                cr.arc(14 + i * 18, dotY, 5, 0, 2 * Math.PI);
-                cr.fill();
-            });
+            // Left sidebar
+            Gdk.cairo_set_source_rgba(cr, header);
+            cr.rectangle(pad, pad, sideW, winH);
+            cr.fill();
 
-            // Accent button in header
+            // Top headerbar across main area
+            Gdk.cairo_set_source_rgba(cr, header);
+            cr.rectangle(pad + sideW, pad, winW - sideW, hdrH);
+            cr.fill();
+
+            // Subtle sidebar divider
+            Gdk.cairo_set_source_rgba(cr, border);
+            cr.setLineWidth(1);
+            cr.moveTo(pad + sideW + 0.5, pad);
+            cr.lineTo(pad + sideW + 0.5, pad + winH);
+            cr.stroke();
+
+            // Sidebar nav pills
+            const activePill = parseColor(previewState.accent_color, '#a7c080');
+            activePill.alpha = 0.22;
+            Gdk.cairo_set_source_rgba(cr, activePill);
+            drawRoundedRect(cr, pad + 8, pad + hdrH + 8, sideW - 16, 18, 5);
+            cr.fill();
+
             Gdk.cairo_set_source_rgba(cr, accent);
-            const bx = w - 72, by = dotY - 7, bw = 60, bh = 14;
-            const br = 7;
-            cr.moveTo(bx + br, by);
-            cr.lineTo(bx + bw - br, by);
-            cr.arc(bx + bw - br, by + br, br, -Math.PI / 2, 0);
-            cr.lineTo(bx + bw, by + bh - br);
-            cr.arc(bx + bw - br, by + bh - br, br, 0, Math.PI / 2);
-            cr.lineTo(bx + br, by + bh);
-            cr.arc(bx + br, by + bh - br, br, Math.PI / 2, Math.PI);
-            cr.lineTo(bx, by + br);
-            cr.arc(bx + br, by + br, br, Math.PI, 3 * Math.PI / 2);
-            cr.closePath();
+            cr.rectangle(pad + 16, pad + hdrH + 15, sideW * 0.45, 4);
             cr.fill();
 
-            // Sample text lines in body
-            Gdk.cairo_set_source_rgba(cr, text);
-            cr.rectangle(14, h * 0.5, w * 0.3, 4);
-            cr.fill();
-            const textMuted = new Gdk.RGBA(); textMuted.parse(previewState.text_muted || previewState.text_primary);
-            textMuted.alpha = 0.5;
             Gdk.cairo_set_source_rgba(cr, textMuted);
-            cr.rectangle(14, h * 0.72, w * 0.2, 3);
+            cr.rectangle(pad + 16, pad + hdrH + 36, sideW * 0.55, 4);
             cr.fill();
-        });
+            cr.rectangle(pad + 16, pad + hdrH + 52, sideW * 0.40, 4);
+            cr.fill();
 
-        const previewState = {
-            accent_color: '#a7c080',
-            window_bg: '#2d353b',
-            headerbar_bg: '#232a2e',
-            text_primary: '#d3c6aa',
-            text_muted: '#859289',
-        };
+            // Window controls (left/right, compact/full, traffic/adwaita)
+            const isLeft = previewState.button_layout.startsWith('left');
+            const isCompact = previewState.button_layout.endsWith('compact');
+            const dotColors = previewState.window_controls_style === 'adwaita'
+                ? [previewState.text_muted, previewState.text_muted, previewState.text_muted]
+                : (isCompact ? ['#ff5f57'] : ['#ff5f57', '#febc2e', '#28c840']);
+            const btnCount = isCompact ? 1 : 3;
+            const ctrlY = pad + hdrH / 2;
+            for (let i = 0; i < btnCount; i++) {
+                const cx = isLeft
+                    ? (pad + 14 + i * 15)
+                    : (pad + winW - 14 - (btnCount - 1 - i) * 15);
+                Gdk.cairo_set_source_rgba(cr, parseColor(dotColors[i] || '#ff5f57'));
+                cr.arc(cx, ctrlY, 4.5, 0, 2 * Math.PI);
+                cr.fill();
+            }
+
+            // Headerbar title placeholder
+            Gdk.cairo_set_source_rgba(cr, text);
+            cr.rectangle(pad + sideW + (winW - sideW) / 2 - 26, ctrlY - 2.5, 52, 5);
+            cr.fill();
+
+            // Elevated card inside main body
+            const cardX = pad + sideW + 14;
+            const cardY = pad + hdrH + 12;
+            const cardW = winW - sideW - 28;
+            const cardH = winH - hdrH - 24;
+            drawRoundedRect(cr, cardX, cardY, cardW, cardH, Math.min(12, r));
+            Gdk.cairo_set_source_rgba(cr, surface);
+            cr.fillPreserve();
+            Gdk.cairo_set_source_rgba(cr, border);
+            cr.setLineWidth(Math.max(1, previewState.border_width));
+            cr.stroke();
+
+            // Card text lines
+            Gdk.cairo_set_source_rgba(cr, text);
+            cr.rectangle(cardX + 12, cardY + 14, cardW * 0.42, 5);
+            cr.fill();
+            Gdk.cairo_set_source_rgba(cr, textMuted);
+            cr.rectangle(cardX + 12, cardY + 26, cardW * 0.55, 4);
+            cr.fill();
+
+            // Accent CTA button inside card
+            const btnW = 64, btnH = 20;
+            const btnX = cardX + cardW - btnW - 12;
+            const btnY = cardY + cardH / 2 - btnH / 2;
+            drawRoundedRect(cr, btnX, btnY, btnW, btnH, Math.min(10, previewState.button_radius));
+            Gdk.cairo_set_source_rgba(cr, accent);
+            cr.fill();
+
+            Gdk.cairo_set_source_rgba(cr, accentFg);
+            cr.rectangle(btnX + 14, btnY + 8, btnW - 28, 4);
+            cr.fill();
+
+            cr.restore();
+
+            // Outer window border
+            if (previewState.border_width > 0) {
+                drawRoundedRect(cr, pad, pad, winW, winH, r);
+                Gdk.cairo_set_source_rgba(cr, border);
+                cr.setLineWidth(previewState.border_width);
+                cr.stroke();
+            }
+        });
 
         const refreshPreview = () => { previewBar.queue_draw(); };
 
         previewGroup.add(previewBar);
 
-        // Color swatch row under preview
+        // Color swatch row under preview (uses getter fn so queue_draw picks up latest hex)
         const swatchRow = new Adw.ActionRow({ title: _('Paleta activa') });
         const swatchBox = new Gtk.Box({ orientation: Gtk.Orientation.HORIZONTAL, spacing: 6, valign: Gtk.Align.CENTER });
         const swatchDots = {};
@@ -570,7 +776,7 @@ export default class QuickThemerPreferences extends ExtensionPreferences {
         const swatchLabels = [_('Acento'), _('Ventana'), _('Barras'), _('Texto')];
 
         swatchColors.forEach((key, i) => {
-            const dot = this._makeDot(previewState[key], 20);
+            const dot = this._makeDot(() => previewState[key], 20);
             swatchDots[key] = dot;
             const col = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL, spacing: 2, valign: Gtk.Align.CENTER });
             const lbl = new Gtk.Label({ label: `<span size="x-small">${swatchLabels[i]}</span>`, use_markup: true });
@@ -640,13 +846,21 @@ export default class QuickThemerPreferences extends ExtensionPreferences {
         });
         groupAdv.add(advExpander);
 
-        const cAccentFg = this._colorRow(_('Texto sobre Acento'), _('Contraste dentro de botones activos'), '#1a201c');
-        const cAccentSec = this._colorRow(_('Acento Secundario'), _('Enlaces y efectos de selección'), '#83c092');
-        const cSurface = this._colorRow(_('Superficie Elevada'), _('Tarjetas, menús y diálogos flotantes'), '#343f44');
+        const cAccentFg = this._colorRow(_('Texto sobre Acento'), _('Contraste dentro de botones activos'), '#1a201c', (v) => {
+            previewState.accent_fg = v; refreshPreview();
+        });
+        const cAccentSec = this._colorRow(_('Acento Secundario'), _('Enlaces y efectos de selección'), '#83c092', (v) => {
+            previewState.accent_secondary = v; refreshPreview();
+        });
+        const cSurface = this._colorRow(_('Superficie Elevada'), _('Tarjetas, menús y diálogos flotantes'), '#343f44', (v) => {
+            previewState.surface_elevated = v; refreshPreview();
+        });
         const cTextMuted = this._colorRow(_('Texto Secundario'), _('Subtítulos y etiquetas atenuadas'), '#859289', (v) => {
             previewState.text_muted = v; refreshPreview();
         });
-        const cBorder = this._colorRow(_('Borde de Ventana'), _('Contorno sutil de ventanas'), '#3d484d');
+        const cBorder = this._colorRow(_('Borde de Ventana'), _('Contorno sutil de ventanas'), '#3d484d', (v) => {
+            previewState.border_color = v; refreshPreview();
+        });
         const cBorderActive = this._colorRow(_('Borde Activo'), _('Resaltado de la ventana enfocada'), '#475258');
 
         [cAccentFg, cAccentSec, cSurface, cTextMuted, cBorder, cBorderActive]
@@ -707,6 +921,12 @@ export default class QuickThemerPreferences extends ExtensionPreferences {
         });
         groupGeometry.add(controlCombo);
 
+        winRadius.connect('notify::value', () => { previewState.window_radius = Math.round(winRadius.get_value()); refreshPreview(); });
+        btnRadius.connect('notify::value', () => { previewState.button_radius = Math.round(btnRadius.get_value()); refreshPreview(); });
+        borderWidth.connect('notify::value', () => { previewState.border_width = Math.round(borderWidth.get_value()); refreshPreview(); });
+        layoutCombo.connect('notify::selected', () => { previewState.button_layout = layoutValues[layoutCombo.selected] || 'right'; refreshPreview(); });
+        controlCombo.connect('notify::selected', () => { previewState.window_controls_style = controlCombo.selected === 1 ? 'adwaita' : 'traffic-hover'; refreshPreview(); });
+
         // --- loadPresetIntoDesigner ---
         loadPresetIntoDesigner = (name, cfg) => {
             if (!cfg) return;
@@ -717,21 +937,22 @@ export default class QuickThemerPreferences extends ExtensionPreferences {
             if (cfg.window_bg) { cWindow.setHex(cfg.window_bg); previewState.window_bg = cfg.window_bg; }
             if (cfg.headerbar_bg) { cBars.setHex(cfg.headerbar_bg); previewState.headerbar_bg = cfg.headerbar_bg; }
             if (cfg.text_primary) { cText.setHex(cfg.text_primary); previewState.text_primary = cfg.text_primary; }
-            if (cfg.accent_fg) cAccentFg.setHex(cfg.accent_fg);
-            if (cfg.accent_secondary) cAccentSec.setHex(cfg.accent_secondary);
-            if (cfg.surface_elevated) cSurface.setHex(cfg.surface_elevated);
+            if (cfg.accent_fg) { cAccentFg.setHex(cfg.accent_fg); previewState.accent_fg = cfg.accent_fg; }
+            if (cfg.accent_secondary) { cAccentSec.setHex(cfg.accent_secondary); previewState.accent_secondary = cfg.accent_secondary; }
+            if (cfg.surface_elevated) { cSurface.setHex(cfg.surface_elevated); previewState.surface_elevated = cfg.surface_elevated; }
             if (cfg.text_muted) { cTextMuted.setHex(cfg.text_muted); previewState.text_muted = cfg.text_muted; }
-            if (cfg.border_color) cBorder.setHex(cfg.border_color);
+            if (cfg.border_color) { cBorder.setHex(cfg.border_color); previewState.border_color = cfg.border_color; }
             if (cfg.border_active) cBorderActive.setHex(cfg.border_active);
-            if (typeof cfg.window_radius === 'number') winRadius.set_value(cfg.window_radius);
-            if (typeof cfg.button_radius === 'number') btnRadius.set_value(cfg.button_radius);
-            if (typeof cfg.border_width === 'number') borderWidth.set_value(cfg.border_width);
+            if (typeof cfg.window_radius === 'number') { winRadius.set_value(cfg.window_radius); previewState.window_radius = cfg.window_radius; }
+            if (typeof cfg.button_radius === 'number') { btnRadius.set_value(cfg.button_radius); previewState.button_radius = cfg.button_radius; }
+            if (typeof cfg.border_width === 'number') { borderWidth.set_value(cfg.border_width); previewState.border_width = cfg.border_width; }
             if (cfg.button_layout) {
                 const i = layoutValues.indexOf(cfg.button_layout);
-                if (i >= 0) layoutCombo.set_selected(i);
+                if (i >= 0) { layoutCombo.set_selected(i); previewState.button_layout = cfg.button_layout; }
             }
             if (cfg.window_controls_style) {
                 controlCombo.set_selected(cfg.window_controls_style === 'adwaita' ? 1 : 0);
+                previewState.window_controls_style = cfg.window_controls_style;
             }
 
             swatchColors.forEach(k => swatchDots[k]?.queue_draw());
@@ -810,7 +1031,11 @@ export default class QuickThemerPreferences extends ExtensionPreferences {
             applyBtn2.set_sensitive(false);
             applyBtn2.set_label(_('Compilando…'));
             const cfg = buildConfig();
-            this._run(['custom', '--save', '--json', JSON.stringify(cfg)], (ok) => {
+            const customArgs = ['custom', '--save', '--json', JSON.stringify(cfg)];
+            if (!settings.get_boolean('apply-wallpaper')) customArgs.push('--no-wallpaper');
+            if (!settings.get_boolean('apply-firefox')) customArgs.push('--no-firefox');
+            if (!settings.get_boolean('apply-flatpak')) customArgs.push('--no-flatpak');
+            this._run(customArgs, (ok) => {
                 applyBtn2.set_sensitive(true);
                 applyBtn2.set_label(ok ? _('¡Aplicado ✓') : _('✗ Error'));
                 rebuildCatalog();
@@ -903,17 +1128,49 @@ export default class QuickThemerPreferences extends ExtensionPreferences {
             valign: Gtk.Align.CENTER,
             css_classes: ['destructive-action', 'pill'],
         });
-        resetBtn.connect('clicked', () => {
+        const runReset = () => {
             resetBtn.set_sensitive(false);
             resetBtn.set_label(_('Restableciendo…'));
             this._run(['reset'], (ok) => {
                 resetBtn.set_sensitive(true);
                 resetBtn.set_label(ok ? _('✓ Listo') : _('✗ Error'));
+                if (ok) rebuildCatalog();
                 GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 2, () => {
                     resetBtn.set_label(_('Restablecer'));
                     return GLib.SOURCE_REMOVE;
                 });
             });
+        };
+
+        resetBtn.connect('clicked', () => {
+            if (typeof Adw.AlertDialog !== 'undefined') {
+                const dlg = new Adw.AlertDialog({
+                    heading: _('¿Restablecer a Adwaita original?'),
+                    body: _('Se eliminarán los overrides de Libadwaita, GTK, GNOME Shell, Firefox y el fondo personalizado.'),
+                });
+                dlg.add_response('cancel', _('Cancelar'));
+                dlg.add_response('reset', _('Restablecer'));
+                dlg.set_response_appearance('reset', Adw.ResponseAppearance.DESTRUCTIVE);
+                dlg.set_default_response('cancel');
+                dlg.set_close_response('cancel');
+                dlg.connect('response', (_d, resp) => {
+                    if (resp === 'reset') runReset();
+                });
+                dlg.present(window);
+            } else {
+                const dlg = new Adw.MessageDialog({
+                    transient_for: window,
+                    heading: _('¿Restablecer a Adwaita original?'),
+                    body: _('Se eliminarán los overrides de Libadwaita, GTK, GNOME Shell, Firefox y el fondo personalizado.'),
+                });
+                dlg.add_response('cancel', _('Cancelar'));
+                dlg.add_response('reset', _('Restablecer'));
+                dlg.set_response_appearance('reset', Adw.ResponseAppearance.DESTRUCTIVE);
+                dlg.connect('response', (_d, resp) => {
+                    if (resp === 'reset') runReset();
+                });
+                dlg.present();
+            }
         });
         resetRow.add_suffix(resetBtn);
         groupMaint.add(resetRow);

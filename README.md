@@ -28,8 +28,6 @@ https://github.com/angelaguayo/gnome-quick-themer/assets/videos/video.mp4
 
 ---
 
----
-
 ## 📸 Capturas de Pantalla
 
 | ⚡ Acceso Rápido (Quick Settings) | 🎨 Studio Libadwaita GTK4 (`prefs.js`) |
@@ -48,15 +46,26 @@ https://github.com/angelaguayo/gnome-quick-themer/assets/videos/video.mp4
 
 ## ⚡ ¿Por qué GNOME Quick Themer?
 
-A diferencia de herramientas que requieren servidores web locales en segundo plano (Flask, Node, navegadores pesados) o configuradores externos desactualizados:
+Olvídate de levantar servidores web locales (Flask, Node), depender de navegadores pesados o pelearte con archivos CSS a mano. **GNOME Quick Themer** vive dentro de tu escritorio y habla el mismo idioma visual que GNOME:
 
-* 🚀 **100% Nativo de GNOME**: Se integra como un menú toggle en el panel superior (*Quick Settings*, junto a Wi-Fi y Volumen) compatible con **GNOME Shell 45, 46, 47, 48, 49, 50 y 51+**.
-* 🎨 **Muestras de Color en Vivo (Swatches)**: Cada tema muestra en el menú sus tonos reales de ventana y acento antes de aplicarlo.
-* 🛠️ **Libadwaita Studio Integrado (`prefs.js`)**: Ventana de configuración nativa en GTK4 con selector de color interactivo, sliders de esquinas (`border-radius`), grosor de bordes y selector de disposición de botones (*macOS a la izquierda* o *GNOME a la derecha*).
-* ⚡ **Live Hot-Reload sin Reiniciar Sesión**: Aplica temas en caliente en Wayland mediante pulsos seguros de `dconf` sin parpadeos ni pérdida de ventanas abiertas.
-* 🖼️ **Fondos de Pantalla 4K Vectoriales Automáticos**: Generador matemático en Python puro que crea y aplica un fondo SVG 4K que combina armónicamente con tu paleta activa.
-* 🦊 **Sincronización Total del Ecosistema**: Propaga el estilo a **GTK 4 (Libadwaita)**, **GTK 3**, **GNOME Shell**, **aplicaciones Flatpak aisladas** y perfiles de **Firefox / LibreWolf / Waterfox** (`userChrome.css`).
-* 💻 **CLI Ultrarrápido Sin Dependencias**: Incluye `./quick-themer` independiente para usuarios de terminal, dotfiles y automatizaciones headless.
+* 🚀 **100% Nativo de GNOME**: Se integra como un menú toggle con **ícono vectorial propio** en el panel superior (*Quick Settings*, junto a Wi-Fi y Volumen), iluminándose cuando hay un tema activo. Compatible con **GNOME Shell 45, 46, 47, 48, 49, 50 y 51+**.
+* 🎨 **Tri-Dot Swatches en Vivo**: Cada tema muestra una cápsula con sus **3 colores reales** (*fondo de ventana + acento primario + acento secundario*) para elegir paleta de un vistazo.
+* 🛠️ **Studio Libadwaita GTK4 (`prefs.js`)**: Ventana de diseño nativa con **buscador instantáneo**, grupos colapsables, **previsualización Cairo en vivo** (con sidebar, tarjetas, esquinas, bordes y controles), **Importar / Exportar JSON**, y confirmación segura al restablecer.
+* ⚡ **Live Hot-Reload sin Reiniciar Sesión**: Aplica temas en caliente sobre Wayland mediante pulsos seguros de `dconf` sin parpadeos ni pérdida de ventanas abiertas.
+* 🖼️ **Fondos de Pantalla 4K Vectoriales Automáticos**: Generador matemático en Python puro que crea y aplica un fondo SVG 4K (*Olas*, *Aurora* o *Geométrico*) que combina armónicamente con tu paleta activa.
+* 🦊 **Sincronización Total + Limpieza Quirúrgica**: Propaga el estilo a **GTK 4 (Libadwaita)**, **GTK 3**, **GNOME Shell**, **Flatpaks aislados** y perfiles de **Firefox / LibreWolf / Waterfox** (`userChrome.css`). Al restablecer, solo retira sus propios archivos sin tocar tus estilos previos.
+* 💻 **CLI Ultrarrápido Sin Dependencias**: Incluye `./quick-themer` independiente con muestras ANSI y salida `--json` para scripts, barras de estado y dotfiles.
+
+---
+
+## ✨ Novedades Recientes
+
+> **Última actualización del Studio y Motor:**
+> - 🧩 **Quick Settings renovado**: Nuevo ícono simbólico propio, estado activo iluminado y cápsulas **Tri-Dot Swatch** (fondo + acento + secundario).
+> - 🔍 **Catálogo inteligente en `prefs.js`**: Buscador en tiempo real, indicador `✓ Activo`, y botones para **Importar / Exportar presets JSON** directamente desde tus *dotfiles*.
+> - 🪟 **Previsualización Cairo en tiempo real**: El Diseñador ahora dibuja una ventana Libadwaita completa que reacciona al instante a cada color, radio de esquina (`0–32 px`), grosor de borde (`0–4 px`) y disposición de botones.
+> - 🛡️ **Restablecimiento y Desinstalación Inteligente**: Confirmación nativa con `Adw.AlertDialog`, limpieza quirúrgica en Firefox y detección automática de temas compilados en `uninstall.sh`.
+> - 🤖 **CLI amigable con scripts**: Nuevo soporte de `./quick-themer status --json` y `--border-width`.
 
 ---
 
@@ -171,8 +180,9 @@ El script verificará automáticamente todas las dependencias, compilará los es
 
 ### 1. Desde el Panel Superior (Quick Settings)
 
-Haz clic en el botón de **Temas** en la esquina superior derecha de tu pantalla:
-* **Favoritos de 1 Clic**: Accede al instante a tus 5 paletas favoritas con sus círculos de color.
+Haz clic en el botón de **Temas** (con su ícono vectorial propio) en la esquina superior derecha de tu pantalla:
+* **Favoritos de 1 Clic**: Accede al instante a tus 5 paletas favoritas con sus cápsulas **Tri-Dot Swatch** (fondo + acento + secundario).
+* **Indicador de Estado Activo**: El toggle se ilumina cuando un tema está aplicado y muestra el nombre activo en el subtítulo.
 * **Catálogo Completo**: Despliega y aplica cualquiera de los 26 presets o tus temas creados.
 * **Botones Rápidos**: Abre el *Studio de Personalización* o *Restablece a Adwaita original* directamente desde el menú.
 
@@ -188,26 +198,28 @@ gnome-extensions prefs quick-themer@angelaguayo.github.io
 La ventana de preferencias se organiza en 3 páginas intuitivas:
 
 #### 🌟 Catálogo
-* Configura cuáles 5 temas ocupan las posiciones preferentes en el panel superior.
-* Activa el **Modo Compacto** para mantener el menú desplegable ligero.
-* Explora la biblioteca completa: aplica cualquier tema con un clic, ábrelo en el editor o elimina presets personalizados.
+* **Buscador instantáneo** y grupos colapsables (*Temas del Sistema* y *Mis Temas Personalizados*).
+* Configura cuáles 5 temas ocupan las posiciones preferentes en el panel superior y activa el **Modo Compacto** si deseas un menú ligero.
+* **Tri-Dot Swatches + Estado `✓ Activo`**: Identifica de un vistazo qué tema está aplicado actualmente.
+* **Importar / Exportar JSON**: Respalda o comparte tus temas personalizados directamente con el selector nativo de archivos (`Gtk.FileDialog`).
 
 #### 🎨 Diseñador (Creador y Editor de Paletas)
+* **Previsualización Cairo en Vivo**: Una ventana Libadwaita interactiva en miniatura (con sidebar, tarjeta elevada, botón CTA, esquinas, bordes y controles) que se actualiza al instante con cada ajuste.
 * **Plantilla Base**: Elige cualquier preset existente como punto de partida.
 * **Modo Claro / Oscuro**: Diseña esquemas con variantes `dark` o `light`.
-* **Colores esenciales**: Acento, fondo de ventana, sidebar y headerbar visibles de inmediato.
-* **Colores avanzados** (expandibles): Superficie elevada, texto principal, texto secundario y colores de borde.
+* **Colores esenciales**: Acento, fondo de ventana, barras/paneles y texto principal visibles de inmediato.
+* **Colores avanzados** (colapsables): Texto sobre acento, acento secundario, superficie elevada, texto secundario y colores de borde.
 * **Geometría de Ventanas**:
-  * **Radio de ventana** (0–32 px): desde esquinas cuadradas hasta ultra redondeadas.
+  * **Radio de ventana** (0–32 px): desde esquinas totalmente cuadradas (`0 px`) hasta ultra redondeadas.
   * **Radio de botones** (0–24 px): redondeo de controles interactivos.
-  * **Grosor de borde** (0–4 px): desde ventanas sin borde hasta contornos marcados.
-  * **Disposición de botones**: Derecha (GNOME), Izquierda (macOS), Compacto.
-  * **Estilo de controles**: macOS Traffic Lights o Adwaita Estándar.
+  * **Grosor de borde** (0–4 px): desde ventanas sin contorno hasta bordes marcados.
+  * **Disposición de botones**: Derecha (GNOME), Izquierda (macOS), Derecha Compacto o Izquierda Compacto.
+  * **Estilo de controles**: macOS Traffic Lights o Adwaita Monocromático.
   * **Estilo de fondo SVG**: Olas, Aurora boreal o Geométrico.
 
 #### ⚙️ Sistema
-* Wallpaper 4K, sincronización Firefox, propagación Flatpak y notificaciones toast.
-* **Restablecer a Adwaita**: devuelve tu escritorio a los valores de fábrica de GNOME.
+* Wallpaper 4K, sincronización Firefox (con limpieza quirúrgica al restablecer), propagación Flatpak y notificaciones toast.
+* **Restablecer a Adwaita**: Confirmación segura mediante `Adw.AlertDialog` antes de devolver tu escritorio a los valores de fábrica de GNOME.
 
 ---
 
@@ -226,7 +238,7 @@ Ideal para automatizaciones, scripts de dotfiles o entornos sin interfaz gráfic
 ./quick-themer apply "Everforest Dark"
 
 # Aplicar con parámetros personalizados de geometría al vuelo
-./quick-themer apply "Tokyo Night" --window-radius 16 --button-radius 10 --button-layout left
+./quick-themer apply "Tokyo Night" --window-radius 16 --button-radius 10 --border-width 1 --button-layout left
 
 # Aplicar sin generar fondo de pantalla ni tocar Firefox
 ./quick-themer apply "Nord Dark" --no-wallpaper --no-firefox
@@ -239,8 +251,9 @@ Ideal para automatizaciones, scripts de dotfiles o entornos sin interfaz gráfic
 # Eliminar un preset personalizado creado por el usuario
 ./quick-themer delete "Cyber-Neon"
 
-# Consultar el estado activo del escritorio GNOME
+# Consultar el estado activo del escritorio GNOME (o en formato JSON para scripts)
 ./quick-themer status
+./quick-themer status --json
 
 # Restablecer GNOME a los valores de fábrica
 ./quick-themer reset

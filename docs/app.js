@@ -44,20 +44,134 @@ document.addEventListener('DOMContentLoaded', () => {
     applyPresetToSimulator(presets[featuredNames[0]]);
   }
 
-  // 2. Simulator Theme Applier
-  function applyPresetToSimulator(p) {
+  // 2. Simulator Theme Applier & Interactive Controls
+  let activePreset = featuredNames[0] ? presets[featuredNames[0]] : null;
+
+  const simLayout = document.getElementById('simLayout');
+  const simControlsStyle = document.getElementById('simControlsStyle');
+  const simWallpaperStyle = document.getElementById('simWallpaperStyle');
+  const simRadius = document.getElementById('simRadius');
+  const simRadiusVal = document.getElementById('simRadiusVal');
+  const simBorder = document.getElementById('simBorder');
+  const simBorderVal = document.getElementById('simBorderVal');
+
+  function buildWallpaperSvg(p, style) {
+    const bg = encodeURIComponent(p.window_bg || '#1e1e1e');
+    const sbg = encodeURIComponent(p.sidebar_bg || '#161616');
+    const acc = encodeURIComponent(p.accent_color || '#3584e4');
+    const sec = encodeURIComponent(p.accent_secondary || p.accent_color || '#1c71d8');
+
+    if (style === 'aurora') {
+      return `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+        <defs>
+          <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="${sbg}" />
+            <stop offset="100%" stop-color="${bg}" />
+          </linearGradient>
+          <radialGradient id="aur1" cx="28%" cy="30%" r="55%">
+            <stop offset="0%" stop-color="${acc}" stop-opacity="0.42" />
+            <stop offset="100%" stop-color="${acc}" stop-opacity="0" />
+          </radialGradient>
+          <radialGradient id="aur2" cx="76%" cy="68%" r="55%">
+            <stop offset="0%" stop-color="${sec}" stop-opacity="0.38" />
+            <stop offset="100%" stop-color="${sec}" stop-opacity="0" />
+          </radialGradient>
+        </defs>
+        <rect width="100%" height="100%" fill="url(%23bgGrad)" />
+        <rect width="100%" height="100%" fill="url(%23aur1)" />
+        <rect width="100%" height="100%" fill="url(%23aur2)" />
+      </svg>`;
+    }
+
+    if (style === 'geometric') {
+      return `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+        <defs>
+          <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="${sbg}" />
+            <stop offset="100%" stop-color="${bg}" />
+          </linearGradient>
+        </defs>
+        <rect width="100%" height="100%" fill="url(%23bgGrad)" />
+        <polygon points="0,1080 650,240 1280,1080" fill="${acc}" fill-opacity="0.16" />
+        <polygon points="760,1080 1420,160 1920,860 1920,1080" fill="${sec}" fill-opacity="0.18" />
+        <circle cx="1480" cy="280" r="190" fill="${acc}" fill-opacity="0.12" />
+      </svg>`;
+    }
+
+    return `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+      <defs>
+        <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="${sbg}" />
+          <stop offset="100%" stop-color="${bg}" />
+        </linearGradient>
+        <linearGradient id="wave1" x1="0%" y1="100%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="${acc}" stop-opacity="0.28" />
+          <stop offset="100%" stop-color="${sec}" stop-opacity="0.06" />
+        </linearGradient>
+        <linearGradient id="wave2" x1="100%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="${sec}" stop-opacity="0.32" />
+          <stop offset="100%" stop-color="${acc}" stop-opacity="0.03" />
+        </linearGradient>
+      </defs>
+      <rect width="100%" height="100%" fill="url(%23bgGrad)" />
+      <path d="M0,450 C320,300 480,600 800,450 C1120,300 1280,620 1920,400 L1920,1080 L0,1080 Z" fill="url(%23wave1)" />
+      <path d="M0,600 C400,450 650,750 1100,550 C1550,350 1700,600 1920,500 L1920,1080 L0,1080 Z" fill="url(%23wave2)" />
+    </svg>`;
+  }
+
+  function applySimulatorMetrics() {
     const win = document.getElementById('adwWindow');
     const wall = document.getElementById('desktopWallpaper');
+    const controls = document.querySelector('#adwWindow .window-controls');
+
+    const radius = simRadius ? Number(simRadius.value) : 12;
+    const border = simBorder ? Number(simBorder.value) : 1;
+    const layout = simLayout ? simLayout.value : 'right';
+    const ctrlStyle = simControlsStyle ? simControlsStyle.value : 'traffic';
+    const wallStyle = simWallpaperStyle ? simWallpaperStyle.value : 'waves';
+
+    if (simRadiusVal) simRadiusVal.textContent = `${radius}px`;
+    if (simBorderVal) simBorderVal.textContent = `${border}px`;
+
+    if (win) {
+      win.style.setProperty('--window-radius', `${radius}px`);
+      win.style.setProperty('--border-width', `${border}px`);
+    }
+
+    if (controls) {
+      controls.classList.remove('layout-right', 'layout-left', 'compact', 'style-adwaita');
+      controls.classList.add(layout.startsWith('left') ? 'layout-left' : 'layout-right');
+      if (layout.endsWith('compact')) controls.classList.add('compact');
+      if (ctrlStyle === 'adwaita') controls.classList.add('style-adwaita');
+    }
+
+    if (wall && activePreset) {
+      wall.style.backgroundImage = `url("${buildWallpaperSvg(activePreset, wallStyle)}")`;
+    }
+  }
+
+  [simLayout, simControlsStyle, simWallpaperStyle].forEach(el => {
+    if (el) el.addEventListener('change', applySimulatorMetrics);
+  });
+  [simRadius, simBorder].forEach(el => {
+    if (el) el.addEventListener('input', applySimulatorMetrics);
+  });
+
+  function applyPresetToSimulator(p) {
+    activePreset = p;
+    const win = document.getElementById('adwWindow');
+    const swatchBg = document.getElementById('topbarSwatchBg');
     const swatch = document.getElementById('topbarSwatch');
+    const swatchSec = document.getElementById('topbarSwatchSec');
     const themeLabel = document.getElementById('windowThemeTitle');
 
     if (themeLabel) {
       themeLabel.textContent = `Quick Themer Studio — ${p.theme_name || 'Personalizado'}`;
     }
 
-    if (swatch) {
-      swatch.style.background = p.accent_color;
-    }
+    if (swatchBg) swatchBg.style.background = p.window_bg || '#2d353b';
+    if (swatch) swatch.style.background = p.accent_color || '#3584e4';
+    if (swatchSec) swatchSec.style.background = p.accent_secondary || p.accent_color || '#3584e4';
 
     if (win) {
       win.style.setProperty('--window-bg', p.window_bg);
@@ -69,40 +183,13 @@ document.addEventListener('DOMContentLoaded', () => {
       win.style.setProperty('--text-primary', p.text_primary);
       win.style.setProperty('--text-muted', p.text_muted);
       win.style.setProperty('--border-color', p.border_color);
-      win.style.setProperty('--window-radius', `${p.window_radius || 12}px`);
-      win.style.setProperty('--button-radius', `${p.button_radius || 8}px`);
-      win.style.setProperty('--border-width', `${p.border_width || 1}px`);
+      win.style.setProperty('--button-radius', `${p.button_radius ?? 8}px`);
     }
 
-    // Dynamic SVG background wallpaper matching theme colors
-    if (wall) {
-      const bg = encodeURIComponent(p.window_bg || '#1e1e1e');
-      const sbg = encodeURIComponent(p.sidebar_bg || '#161616');
-      const acc = encodeURIComponent(p.accent_color || '#3584e4');
-      const sec = encodeURIComponent(p.accent_secondary || p.accent_color || '#1c71d8');
-      
-      const svgBg = `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
-        <defs>
-          <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="${sbg}" />
-            <stop offset="100%" stop-color="${bg}" />
-          </linearGradient>
-          <linearGradient id="wave1" x1="0%" y1="100%" x2="100%" y2="0%">
-            <stop offset="0%" stop-color="${acc}" stop-opacity="0.25" />
-            <stop offset="100%" stop-color="${sec}" stop-opacity="0.05" />
-          </linearGradient>
-          <linearGradient id="wave2" x1="100%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stop-color="${sec}" stop-opacity="0.3" />
-            <stop offset="100%" stop-color="${acc}" stop-opacity="0.02" />
-          </linearGradient>
-        </defs>
-        <rect width="100%" height="100%" fill="url(%23bgGrad)" />
-        <path d="M0,450 C320,300 480,600 800,450 C1120,300 1280,620 1920,400 L1920,1080 L0,1080 Z" fill="url(%23wave1)" />
-        <path d="M0,600 C400,450 650,750 1100,550 C1550,350 1700,600 1920,500 L1920,1080 L0,1080 Z" fill="url(%23wave2)" />
-      </svg>`;
-      
-      wall.style.backgroundImage = `url("${svgBg}")`;
-    }
+    if (simRadius && typeof p.window_radius === 'number') simRadius.value = p.window_radius;
+    if (simBorder && typeof p.border_width === 'number') simBorder.value = p.border_width;
+
+    applySimulatorMetrics();
 
     // Update active color dots in the demo card
     const swatchList = document.getElementById('demoColorSwatches');

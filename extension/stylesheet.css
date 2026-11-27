@@ -15,3 +15,20 @@
     margin-right: 6px;
     margin-left: 8px;
 }
+
+.quick-themer-swatch-box {
+    spacing: 3px;
+    padding: 3px 6px;
+    margin-left: 8px;
+    margin-right: 4px;
+    border-radius: 99px;
+    background-color: rgba(128, 128, 128, 0.14);
+    border: 1px solid rgba(128, 128, 128, 0.22);
+}
+
+.quick-themer-swatch-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 99px;
+    border: 1px solid rgba(0, 0, 0, 0.22);
+}

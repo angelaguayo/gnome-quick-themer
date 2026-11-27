@@ -45,26 +45,13 @@ echo ""
 echo "🎨 Eliminando temas compilados..."
 for themes_dir in "${HOME}/.themes" "${HOME}/.local/share/themes"; do
     if [ -d "${themes_dir}" ]; then
-        # Remove any theme that starts with a known Quick Themer preset name
         while IFS= read -r -d '' theme_dir; do
-            theme_name="$(basename "${theme_dir}")"
-            echo "   Eliminando tema: ${theme_name}"
-            rm -rf "${theme_dir}"
-        done < <(find "${themes_dir}" -maxdepth 1 -type d \( \
-            -name "Everforest-*" -o \
-            -name "Catppuccin-*" -o \
-            -name "TokyoNight-*" -o \
-            -name "Nord-*" -o \
-            -name "Gruvbox-*" -o \
-            -name "Kanagawa-*" -o \
-            -name "Dracula-*" -o \
-            -name "RosePine-*" -o \
-            -name "Solarized-*" -o \
-            -name "OneDark-*" -o \
-            -name "Monokai-*" -o \
-            -name "Cyberpunk-*" -o \
-            -name "Adwaita-*" \
-        \) -print0 2>/dev/null || true)
+            if grep -q "GNOME Theme Studio" "${theme_dir}/index.theme" 2>/dev/null; then
+                theme_name="$(basename "${theme_dir}")"
+                echo "   Eliminando tema: ${theme_name}"
+                rm -rf "${theme_dir}"
+            fi
+        done < <(find "${themes_dir}" -maxdepth 1 -mindepth 1 -type d -print0 2>/dev/null || true)
     fi
 done
 echo "✅ Temas compilados eliminados."

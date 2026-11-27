@@ -60,7 +60,7 @@
         </h1>
 
         <p class="hero-desc">
-          Cambia, diseña y aplica temas con armonía matemática en <strong>1 clic</strong> directamente desde <em>Quick Settings</em> en la barra superior. Con Studio visual en Libadwaita, generador de fondos 4K y sincronización con Firefox y Flatpak.
+          Cambia, diseña y aplica temas con armonía matemática en <strong>1 clic</strong> directamente desde <em>Quick Settings</em> con cápsulas <strong>Tri-Dot Swatch</strong>. Incluye Studio visual en Libadwaita con <strong>previsualización Cairo en vivo</strong>, buscador, Importar/Exportar JSON, fondos 4K y sincronización con Firefox y Flatpak.
         </p>
 
         <!-- 1-Click Fast Install Box -->
@@ -120,6 +120,46 @@
         <!-- Preset Chips Carousel -->
         <div class="preset-selector-strip" id="presetStrip"></div>
 
+        <!-- Interactive Studio Controls Bar -->
+        <div class="sim-controls-bar" id="simControlsBar">
+          <div class="sim-control-group">
+            <label for="simLayout">Botones</label>
+            <select id="simLayout" class="sim-select">
+              <option value="right">Derecha (GNOME)</option>
+              <option value="left">Izquierda (macOS)</option>
+              <option value="right-compact">Derecha Compacto</option>
+              <option value="left-compact">Izquierda Compacto</option>
+            </select>
+          </div>
+
+          <div class="sim-control-group">
+            <label for="simControlsStyle">Estilo</label>
+            <select id="simControlsStyle" class="sim-select">
+              <option value="traffic">Traffic Lights</option>
+              <option value="adwaita">Adwaita</option>
+            </select>
+          </div>
+
+          <div class="sim-control-group">
+            <label for="simWallpaperStyle">Fondo 4K</label>
+            <select id="simWallpaperStyle" class="sim-select">
+              <option value="waves">Olas</option>
+              <option value="aurora">Aurora</option>
+              <option value="geometric">Geométrico</option>
+            </select>
+          </div>
+
+          <div class="sim-control-group">
+            <label for="simRadius">Radio: <span id="simRadiusVal">12px</span></label>
+            <input type="range" id="simRadius" class="sim-range" min="0" max="28" value="12">
+          </div>
+
+          <div class="sim-control-group">
+            <label for="simBorder">Borde: <span id="simBorderVal">1px</span></label>
+            <input type="range" id="simBorder" class="sim-range" min="0" max="4" value="1">
+          </div>
+        </div>
+
         <!-- Desktop Mockup Container -->
         <div class="desktop-frame">
           <!-- Dynamic Algorithmic Wallpaper -->
@@ -131,12 +171,16 @@
               <span class="topbar-pill">Actividades</span>
             </div>
             <div class="topbar-center">
-              <span>Mar 17 Nov, 12:00</span>
+              <span>Vie 27 Nov, 11:34</span>
             </div>
             <div class="topbar-right">
-              <div class="topbar-quick-pill" title="GNOME Quick Themer Toggle">
-                <span class="topbar-swatch-dot" id="topbarSwatch"></span>
-                <span>🎨 Themer</span>
+              <div class="topbar-quick-pill active" title="GNOME Quick Themer Toggle (Tri-Dot Swatch)">
+                <span class="topbar-tridot">
+                  <span class="topbar-swatch-dot" id="topbarSwatchBg"></span>
+                  <span class="topbar-swatch-dot" id="topbarSwatch"></span>
+                  <span class="topbar-swatch-dot" id="topbarSwatchSec"></span>
+                </span>
+                <span>Temas</span>
               </div>
               <span class="topbar-pill">📶 🔊 🔋</span>
             </div>
@@ -211,14 +255,14 @@
         <div class="features-grid">
           <div class="feature-card">
             <div class="feature-icon">⚡</div>
-            <h3 class="feature-title">1 Clic en Quick Settings</h3>
-            <p class="feature-desc">Integración directa en el menú superior de GNOME Shell junto al volumen y Wi-Fi. Muestras de color reales (swatches) para elegir tema de un vistazo.</p>
+            <h3 class="feature-title">Quick Settings + Tri-Dot Swatches</h3>
+            <p class="feature-desc">Menú nativo con ícono vectorial propio que se ilumina al activar un tema. Cada preset luce una cápsula de 3 colores reales (fondo, acento y secundario).</p>
           </div>
 
           <div class="feature-card purple">
             <div class="feature-icon">🎨</div>
-            <h3 class="feature-title">Studio Libadwaita GTK4</h3>
-            <p class="feature-desc">Ventana de personalización profunda nativa con selectores de color en vivo, radio de esquinas (0 a 32px), grosor de bordes y layout de controles (macOS o GNOME).</p>
+            <h3 class="feature-title">Studio GTK4 + Cairo Preview</h3>
+            <p class="feature-desc">Buscador instantáneo, grupos colapsables, Importar/Exportar JSON y ventana Cairo en vivo que refleja colores, radios (0–32px), bordes (0–4px) y botones.</p>
           </div>
 
           <div class="feature-card green">
@@ -229,20 +273,20 @@
 
           <div class="feature-card orange">
             <div class="feature-icon">🖼️</div>
-            <h3 class="feature-title">Fondos 4K Vectoriales</h3>
-            <p class="feature-desc">Generador matemático en Python puro sin dependencias externas. Genera y establece automáticamente un fondo SVG 4K que combina a la perfección con tu paleta.</p>
+            <h3 class="feature-title">Fondos 4K en 3 Estilos</h3>
+            <p class="feature-desc">Generador matemático en Python puro sin dependencias externas. Crea fondos SVG 4K (Olas, Aurora o Geométrico) sincronizados con tu paleta.</p>
           </div>
 
           <div class="feature-card">
             <div class="feature-icon">🦊</div>
-            <h3 class="feature-title">Ecosistema Completo</h3>
-            <p class="feature-desc">Sincroniza tus temas en Libadwaita (GTK4), aplicaciones clásicas GTK3, GNOME Shell, Flatpaks aislados y navegadores Firefox / LibreWolf vía userChrome.css.</p>
+            <h3 class="feature-title">Ecosistema + Limpieza Quirúrgica</h3>
+            <p class="feature-desc">Sincroniza Libadwaita, GTK3, GNOME Shell, Flatpaks y Firefox (userChrome.css). Al restablecer con Adw.AlertDialog, solo retira sus propios archivos.</p>
           </div>
 
           <div class="feature-card purple">
             <div class="feature-icon">💻</div>
-            <h3 class="feature-title">CLI Headless Independiente</h3>
-            <p class="feature-desc">El binario <code>./quick-themer</code> opera sin interfaz gráfica, perfecto para dotfiles, scripts de inicio, atajos de teclado o servidores con zero dependencias pip.</p>
+            <h3 class="feature-title">CLI Headless + Salida JSON</h3>
+            <p class="feature-desc">El binario <code>./quick-themer</code> opera sin interfaz gráfica con <code>status --json</code>, <code>--border-width</code> y muestras ANSI para dotfiles y scripts.</p>
           </div>
         </div>
       </div>
@@ -384,12 +428,12 @@
         <div style="margin-top: 3rem;">
           <h3 style="font-size: 1.3rem; margin-bottom: 1rem;">💻 Comandos Rápidos del CLI (Terminal)</h3>
           <div class="code-block" style="color: #62a0ea;">
-            <p># Listar paletas disponibles</p>
+            <p># Listar paletas disponibles con muestras ANSI</p>
             <p style="color: #57e389;">./quick-themer list</p><br>
-            <p># Aplicar un tema de inmediato</p>
-            <p style="color: #57e389;">./quick-themer apply "Catppuccin Mocha"</p><br>
-            <p># Ver detalles técnicos de una paleta</p>
-            <p style="color: #57e389;">./quick-themer info "Tokyo Night"</p><br>
+            <p># Aplicar un tema con geometría y borde personalizados</p>
+            <p style="color: #57e389;">./quick-themer apply "Tokyo Night" --window-radius 16 --border-width 1 --button-layout left</p><br>
+            <p># Consultar el estado activo en formato JSON para scripts y barras</p>
+            <p style="color: #57e389;">./quick-themer status --json</p><br>
             <p># Crear una paleta personalizada por línea de comandos</p>
             <p style="color: #57e389;">./quick-themer custom --save --name "MiTema" --scheme dark --accent "#ff6600" --bg "#1a1a1a"</p>
           </div>
