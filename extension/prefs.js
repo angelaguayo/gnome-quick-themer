@@ -505,7 +505,7 @@ export default class QuickThemerPreferences extends ExtensionPreferences {
             }
 
             systemExpander.set_subtitle(
-                filter ? `${systemCount} resultado(s)` : _('26 paletas calibradas incluidas')
+                filter ? `${systemCount} resultado(s)` : `${systemCount} ${_('paletas calibradas incluidas')}`
             );
             customExpander.set_subtitle(
                 customCount > 0
@@ -606,6 +606,7 @@ export default class QuickThemerPreferences extends ExtensionPreferences {
             text_primary: '#d3c6aa',
             text_muted: '#859289',
             border_color: '#3d484d',
+            border_active: '#475258',
             window_radius: 12,
             button_radius: 8,
             border_width: 1,
@@ -654,6 +655,7 @@ export default class QuickThemerPreferences extends ExtensionPreferences {
             const text = parseColor(previewState.text_primary, '#d3c6aa');
             const textMuted = parseColor(previewState.text_muted, '#859289');
             const border = parseColor(previewState.border_color, '#3d484d');
+            const borderActive = parseColor(previewState.border_active, '#475258');
 
             // Clip to outer rounded window
             cr.save();
@@ -755,10 +757,10 @@ export default class QuickThemerPreferences extends ExtensionPreferences {
 
             cr.restore();
 
-            // Outer window border
+            // Outer window border (active focused border)
             if (previewState.border_width > 0) {
                 drawRoundedRect(cr, pad, pad, winW, winH, r);
-                Gdk.cairo_set_source_rgba(cr, border);
+                Gdk.cairo_set_source_rgba(cr, borderActive);
                 cr.setLineWidth(previewState.border_width);
                 cr.stroke();
             }
@@ -858,10 +860,12 @@ export default class QuickThemerPreferences extends ExtensionPreferences {
         const cTextMuted = this._colorRow(_('Texto Secundario'), _('Subtítulos y etiquetas atenuadas'), '#859289', (v) => {
             previewState.text_muted = v; refreshPreview();
         });
-        const cBorder = this._colorRow(_('Borde de Ventana'), _('Contorno sutil de ventanas'), '#3d484d', (v) => {
+        const cBorder = this._colorRow(_('Borde de Ventana'), _('Contorno sutil de ventanas inactivas'), '#3d484d', (v) => {
             previewState.border_color = v; refreshPreview();
         });
-        const cBorderActive = this._colorRow(_('Borde Activo'), _('Resaltado de la ventana enfocada'), '#475258');
+        const cBorderActive = this._colorRow(_('Borde Activo'), _('Resaltado de la ventana enfocada'), '#475258', (v) => {
+            previewState.border_active = v; refreshPreview();
+        });
 
         [cAccentFg, cAccentSec, cSurface, cTextMuted, cBorder, cBorderActive]
             .forEach(c => advExpander.add_row(c.row));
@@ -942,7 +946,7 @@ export default class QuickThemerPreferences extends ExtensionPreferences {
             if (cfg.surface_elevated) { cSurface.setHex(cfg.surface_elevated); previewState.surface_elevated = cfg.surface_elevated; }
             if (cfg.text_muted) { cTextMuted.setHex(cfg.text_muted); previewState.text_muted = cfg.text_muted; }
             if (cfg.border_color) { cBorder.setHex(cfg.border_color); previewState.border_color = cfg.border_color; }
-            if (cfg.border_active) cBorderActive.setHex(cfg.border_active);
+            if (cfg.border_active) { cBorderActive.setHex(cfg.border_active); previewState.border_active = cfg.border_active; }
             if (typeof cfg.window_radius === 'number') { winRadius.set_value(cfg.window_radius); previewState.window_radius = cfg.window_radius; }
             if (typeof cfg.button_radius === 'number') { btnRadius.set_value(cfg.button_radius); previewState.button_radius = cfg.button_radius; }
             if (typeof cfg.border_width === 'number') { borderWidth.set_value(cfg.border_width); previewState.border_width = cfg.border_width; }
@@ -1057,6 +1061,55 @@ export default class QuickThemerPreferences extends ExtensionPreferences {
             name: 'system',
         });
         window.add(pageSystem);
+
+        // Global Window Geometry & Borders
+        const groupGlobalGeom = new Adw.PreferencesGroup({
+            title: _('Geometría y Bordes Globales'),
+            description: _('Sobrescribe el grosor de borde, redondeo y controles al aplicar cualquier tema del catálogo.'),
+        });
+        pageSystem.add(groupGlobalGeom);
+
+        const globalBorderWidth = new Adw.SpinRow({
+            title: _('Grosor de borde de ventana'),
+            subtitle: _('0 px = sin contorno  ·  1–4 px = contorno visible para separar ventanas'),
+            adjustment: new Gtk.Adjustment({ lower: 0, upper: 4, step_increment: 1, page_increment: 1, value: settings.get_int('border-width') }),
+        });
+        settings.bind('border-width', globalBorderWidth, 'value', Gio.SettingsBindFlags.DEFAULT);
+        groupGlobalGeom.add(globalBorderWidth);
+
+        const globalWinRadius = new Adw.SpinRow({
+            title: _('Redondeo de ventanas'),
+            subtitle: _('0 px = cuadrado  ·  32 px = muy redondeado'),
+            adjustment: new Gtk.Adjustment({ lower: 0, upper: 32, step_increment: 1, page_increment: 4, value: settings.get_int('window-radius') }),
+        });
+        settings.bind('window-radius', globalWinRadius, 'value', Gio.SettingsBindFlags.DEFAULT);
+        groupGlobalGeom.add(globalWinRadius);
+
+        const globalBtnRadius = new Adw.SpinRow({
+            title: _('Redondeo de botones'),
+            subtitle: _('Aplica a botones e inputs (0 a 24 px)'),
+            adjustment: new Gtk.Adjustment({ lower: 0, upper: 24, step_increment: 1, page_increment: 2, value: settings.get_int('button-radius') }),
+        });
+        settings.bind('button-radius', globalBtnRadius, 'value', Gio.SettingsBindFlags.DEFAULT);
+        groupGlobalGeom.add(globalBtnRadius);
+
+        const globalLayoutModel = new Gtk.StringList();
+        [
+            _('Derecha — GNOME estándar   ✗ □ ×'),
+            _('Izquierda — Estilo macOS  ● ● ●'),
+            _('Derecha compacto — Solo Cerrar  ×'),
+            _('Izquierda compacto — Solo Cerrar  ×'),
+        ].forEach(l => globalLayoutModel.append(l));
+        const globalLayoutCombo = new Adw.ComboRow({
+            title: _('Botones de ventana'),
+            model: globalLayoutModel,
+            selected: Math.max(0, layoutValues.indexOf(settings.get_string('button-layout') || 'right')),
+        });
+        globalLayoutCombo.connect('notify::selected', () => {
+            const val = layoutValues[globalLayoutCombo.selected];
+            if (val) settings.set_string('button-layout', val);
+        });
+        groupGlobalGeom.add(globalLayoutCombo);
 
         // Wallpaper
         const groupWP = new Adw.PreferencesGroup({

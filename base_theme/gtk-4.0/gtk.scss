@@ -681,17 +681,54 @@ window.background:not(.popup), window.csd:not(.popup), window.solid-csd, .window
   border-radius: #{$window-radius}px;
 }
 
+@if $border-width > 0 {
+  window.background:not(.popup):not(.tooltip):not(.osd):not(.maximized):not(.fullscreen),
+  window.csd:not(.popup):not(.tooltip):not(.osd):not(.maximized):not(.fullscreen),
+  dialog:not(.popup) {
+    box-shadow: 0 0 0 #{$border-width}px #{$border-active},
+                0 4px 16px 2px rgba(0, 0, 0, 0.40);
+
+    &:backdrop {
+      box-shadow: 0 0 0 #{$border-width}px #{$border-color},
+                  0 2px 8px 1px rgba(0, 0, 0, 0.24);
+    }
+  }
+
+  window.solid-csd:not(.maximized):not(.fullscreen) {
+    border: #{$border-width}px solid #{$border-active};
+
+    &:backdrop {
+      border-color: #{$border-color};
+    }
+  }
+} @else {
+  window.background:not(.popup):not(.tooltip):not(.osd):not(.maximized):not(.fullscreen),
+  window.csd:not(.popup):not(.tooltip):not(.osd):not(.maximized):not(.fullscreen),
+  dialog:not(.popup) {
+    box-shadow: 0 4px 16px 2px rgba(0, 0, 0, 0.40);
+
+    &:backdrop {
+      box-shadow: 0 2px 8px 1px rgba(0, 0, 0, 0.24);
+    }
+  }
+}
+
 window.maximized, window.fullscreen,
 window.maximized > .background, window.fullscreen > .background,
 window.maximized.csd, window.fullscreen.csd {
   border-radius: 0 !important;
   box-shadow: none !important;
+  border: none !important;
 }
 
 button, .button, entry, .entry, dropdown > button {
   border-radius: #{$button-radius}px;
 }
 
-button, entry, .card {
+button, entry {
+  border-width: #{min($border-width, 2)}px;
+}
+
+.card {
   border-width: #{$border-width}px;
 }
